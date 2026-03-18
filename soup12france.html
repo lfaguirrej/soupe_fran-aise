@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sopa de Letras</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 2px;
+            background-color: #f0f0f0;
+        }
+
+        .container {
+            max-width: 840px;
+            margin: 0 auto;
+        }
+
+        /* Contenedores centrados */
+        #wordListContainer,
+        #timer,
+        #gridContainer {
+            margin-bottom: 2px;
+        }
+
+        #gridContainer {
+            display: flex;
+            justify-content: center;
+        }
+
+        .grid {
+            display: grid;
+            gap: 2px;
+            background-color: white;
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            grid-template-columns: repeat(12, 30px);
+            /* 12 columnas de 30px en escritorio */
+        }
+
+        .cell {
+            width: 26px;
+            height: 26px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            /*border: 1px solid #ddd;*/
+            font-weight: bold;
+            cursor: pointer;
+            user-select: none;
+            font-size: 20px;
+        }
+
+        .cell.selected {
+            background-color: #ffeb3b;
+        }
+
+        /* En móviles se mantiene la cuadrícula de 12 columnas con celdas de 24px */
+        @media (max-width: 640px) {
+            .grid {
+                grid-template-columns: repeat(12, 24px);
+            }
+
+            .cell {
+                width: 24px;
+                height: 24px;
+                font-size: 24px;
+            }
+        }
+
+        /* Lista de palabras a encontrar */
+        #wordListContainer {
+            text-align: center;
+            padding: 10px;
+            background: #fff;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        #wordListContainer ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        #wordListContainer li {
+            display: inline-block;
+            margin: 0 10px;
+            font-weight: bold;
+            color: black;
+        }
+
+        /* Temporizador */
+        #timer {
+            text-align: center;
+            font-size: 24px;
+            font-weight: bold;
+        }
+
+        /* Botón centrado en la parte inferior */
+        .controls {
+            text-align: center;
+            margin-top: 20px;
+        }
+
+        .controls button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 20px;
+        }
+
+        .controls button:hover {
+            background-color: #45a049;
+        }
+
+        .header-francophonie {
+            text-align: center;
+            margin-bottom: 20px;
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+        }
+
+        .header-francophonie h2 {
+            margin-top: 0;
+            color: #2E86C1;
+            font-size: 28px;
+        }
+
+        .header-francophonie p {
+            font-size: 16px;
+            color: #333;
+            margin: 5px 0;
+            line-height: 1.5;
+        }
+
+        .image-gallery {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        .image-gallery img {
+            max-width: 180px;
+            height: auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            transition: transform 0.3s ease;
+        }
+
+        .image-gallery img:hover {
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header-francophonie">
+            <h2>Journée Internationale de la Francophonie</h2>
+            <div class="image-gallery">
+                <img src="Imagenes/752c96c7-7d83-4b30-8651-def7d20d75fd.jpg" alt="Francophonie">
+                <img src="Imagenes/9d775230-572c-4150-81b3-5481721ae206.jpg" alt="Francophonie">
+                <img src="Imagenes/c81e592b-bc10-438e-adbe-dc181a6c8a37.jpg" alt="Francophonie">
+                <img src="Imagenes/cac7853f-11d8-42a6-a252-2a968ca90730.jpg" alt="Francophonie">
+            </div>
+            <p>¡Celebra con nosotros el Día de la Francofonía! Te invitamos a resolver esta sopa de letras interactiva.
+            </p>
+            <p><i>Célébrez avec nous la Journée de la Francophonie ! Nous vous invitons à résoudre ces mots mêlés.</i>
+            </p>
+
+        </div>
+        <div id="wordListContainer"></div>
+        <div id="timer"></div>
+        <div id="gridContainer"></div>
+        <div class="controls">
+            <button onclick="generateWordSearch()">Générer les mots mêlés</button>
+        </div>
+    </div>
+
+    <script>
+        // Función para eliminar acentos usando Unicode normalization
+        function removeAccents(str) {
+            return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+        }
+
+        // Función para barajar un arreglo
+        function shuffleArray(array) {
+            let arr = array.slice();
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Función para obtener 8 palabras aleatorias de la lista predefinida
+        function getRandomWords() {
+            const allWords = [
+                "AMBASSADE", "APERÇU", "BIOGRAPHIE", "CAFÉ", "CÉLÈBRES",
+                "CHANSONS", "CHOIX", "CLICHÉ", "COLOMBIE", "DÉJEUNER",
+                "ÉCOLE", "ÉLABORÉS", "ENSEIGNANTS", "ÉPOQUE", "ÉVOLUTION",
+                "EXTRAITS", "FANZINE", "FILLES", "FOIRE", "FRANÇAIS",
+                "FRANCOPHONIE", "GARÇONS", "GROUPE", "HABITUDES", "HAÏTI",
+                "HIER", "IDENTITÉS", "IMAGES", "INFLUENCE", "INTERACTIF",
+                "IRONIQUES", "JEUX", "JOURNÉE", "LECTURE", "LIGNE",
+                "LITTÉRAIRES", "LUDIQUE", "MAGHREB", "MAGHRÉBINE", "MATINÉE",
+                "MÉTRAGE", "MOLIÈRE", "MONDE", "MUSIQUE", "ŒUVRE",
+                "OUVERTURE", "OUVRAGES", "PAUSE", "PAYS", "PEINTURE",
+                "PERSONNAGE", "PHRASES", "POÈMES", "PRÉSENTATION", "PROJECTION",
+                "PROJETS", "RECHERCHE", "RECETTES", "RETRAITE", "SOCIÉTÉ",
+                "STAND", "TEMPS", "TRADITION", "VIDÉOS", "VIE",
+                "VIVANTS"
+            ];
+            // Convertir a mayúsculas (manteniendo las tildes para el listado)
+            return shuffleArray(allWords.map(word => word.toUpperCase())).slice(0, 8);
+        }
+
+        let grid = [];
+        let currentSelection = [];
+        let startCell = null;
+        const gridSize = 12; // Cuadrícula de 12x12
+        const directions = [
+            [0, 1],    // horizontal
+            [1, 0],    // vertical
+            [1, 1],    // diagonal derecha
+            [1, -1]    // diagonal izquierda
+        ];
+        const colors = ["#4CAF50", "#FF5722", "#03A9F4", "#FFC107", "#9C27B0", "#E91E63", "#8BC34A", "#FF9800"];
+        let foundColors = {};
+        let currentColorIndex = 0;
+        let wordsArray = [];
+        // Se crearán dos variables para el matching:
+        // wordsArrayNormalized contendrá la versión sin acentos de cada palabra.
+        // wordsMapping mapeará la versión sin acentos a la original.
+        let wordsArrayNormalized = [];
+        let wordsMapping = {};
+
+        let foundCount = 0;
+        let timerInterval = null;
+        let startTime = null;
+
+        function startTimer() {
+            startTime = Date.now();
+            document.getElementById("timer").textContent = "Temps : 0 secondes";
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+
+        function updateTimer() {
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            document.getElementById("timer").textContent = "Temps : " + elapsed + " secondes";
+        }
+
+        function stopTimer() {
+            clearInterval(timerInterval);
+            const elapsed = Math.floor((Date.now() - startTime) / 1000);
+            document.getElementById("timer").textContent = "Temps final : " + elapsed + " secondes";
+        }
+
+        function generateWordSearch() {
+            // Obtiene las 8 palabras (con tildes) para el listado
+            wordsArray = getRandomWords();
+            // Crea el mapeo y la versión normalizada (sin acentos) para el matching y para colocar en la cuadrícula
+            wordsMapping = {};
+            wordsArrayNormalized = wordsArray.map(function (word) {
+                let normalized = removeAccents(word);
+                wordsMapping[normalized] = word; // mapea la versión sin acento a la original
+                return normalized;
+            });
+            displayWordList(wordsArray);
+            foundColors = {};
+            currentColorIndex = 0;
+            foundCount = 0;
+            grid = Array(gridSize).fill().map(() => Array(gridSize).fill(''));
+            // Al colocar las palabras, se utiliza la versión normalizada
+            wordsArray.forEach(function (word, idx) {
+                placeWord(removeAccents(word));
+            });
+            fillEmptySpaces();
+            renderGrid();
+            startTimer();
+        }
+
+        function displayWordList(words) {
+            const container = document.getElementById('wordListContainer');
+            container.innerHTML = "";
+            const list = document.createElement('ul');
+            words.forEach(function (word) {
+                const li = document.createElement('li');
+                li.textContent = word; // se muestra la palabra original (con tildes)
+                li.id = "word-" + word;
+                list.appendChild(li);
+            });
+            container.appendChild(list);
+        }
+
+        function markFound(foundWordOriginal) {
+            // Se marca usando la palabra original (con tildes)
+            if (!foundColors[foundWordOriginal]) {
+                foundColors[foundWordOriginal] = colors[currentColorIndex % colors.length];
+                currentColorIndex++;
+                foundCount++;
+            }
+            const color = foundColors[foundWordOriginal];
+            const li = document.getElementById("word-" + foundWordOriginal);
+            if (li) {
+                li.style.color = color;
+                li.style.textDecoration = "line-through";
+            }
+            if (foundCount === wordsArray.length) {
+                stopTimer();
+            }
+            return color;
+        }
+
+        // Se coloca la palabra en la cuadrícula usando la versión sin acentos
+        function placeWord(word) {
+            for (let attempt = 0; attempt < 100; attempt++) {
+                const direction = directions[Math.floor(Math.random() * directions.length)];
+                const [dx, dy] = direction;
+                const maxX = dx > 0 ? gridSize - word.length : gridSize - 1;
+                const maxY = dy > 0 ? gridSize - word.length : gridSize - 1;
+                const startX = Math.floor(Math.random() * (maxX + 1));
+                const startY = Math.floor(Math.random() * (maxY + 1));
+                if (canPlaceWord(word, startX, startY, dx, dy)) {
+                    placeWordAt(word, startX, startY, dx, dy);
+                    return;
+                }
+            }
+        }
+
+        function canPlaceWord(word, x, y, dx, dy) {
+            for (let i = 0; i < word.length; i++) {
+                const newX = x + i * dx;
+                const newY = y + i * dy;
+                if (newX >= gridSize || newY >= gridSize || newX < 0 || newY < 0) return false;
+                if (grid[newX][newY] !== '' && grid[newX][newY] !== word[i]) return false;
+            }
+            return true;
+        }
+
+        function placeWordAt(word, x, y, dx, dy) {
+            for (let i = 0; i < word.length; i++) {
+                const newX = x + i * dx;
+                const newY = y + i * dy;
+                grid[newX][newY] = word[i];
+            }
+        }
+
+        function fillEmptySpaces() {
+            const alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    if (grid[i][j] === '') {
+                        grid[i][j] = alphabet[Math.floor(Math.random() * alphabet.length)];
+                    }
+                }
+            }
+        }
+
+        function renderGrid() {
+            const container = document.getElementById('gridContainer');
+            container.innerHTML = '';
+            const gridElement = document.createElement('div');
+            gridElement.className = 'grid';
+            for (let i = 0; i < gridSize; i++) {
+                for (let j = 0; j < gridSize; j++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'cell';
+                    cell.textContent = grid[i][j]; // esta letra ya está sin acentos
+                    cell.dataset.x = i;
+                    cell.dataset.y = j;
+                    cell.addEventListener('mousedown', handleMouseDown);
+                    cell.addEventListener('mouseenter', handleMouseEnter);
+                    cell.addEventListener('mouseup', handleMouseUp);
+                    cell.addEventListener('touchstart', handleTouchStart);
+                    cell.addEventListener('touchmove', handleTouchMove);
+                    cell.addEventListener('touchend', handleTouchEnd);
+                    gridElement.appendChild(cell);
+                }
+            }
+            container.appendChild(gridElement);
+        }
+
+        function handleMouseDown(e) {
+            startCell = e.target;
+            startCell.classList.add('selected');
+            currentSelection = [startCell];
+        }
+
+        function handleMouseEnter(e) {
+            if (startCell) {
+                const cells = getCellsBetween(startCell, e.target);
+                currentSelection.forEach(c => c.classList.remove('selected'));
+                cells.forEach(c => c.classList.add('selected'));
+                currentSelection = cells;
+            }
+        }
+
+        function handleMouseUp(e) {
+            if (startCell) {
+                checkWord(currentSelection);
+                currentSelection.forEach(c => c.classList.remove('selected'));
+                startCell = null;
+                currentSelection = [];
+            }
+        }
+
+        let touchStartCell = null;
+        function handleTouchStart(e) {
+            e.preventDefault();
+            touchStartCell = e.target;
+            handleMouseDown({ target: e.target });
+        }
+
+        function handleTouchMove(e) {
+            e.preventDefault();
+            const touch = e.touches[0];
+            const element = document.elementFromPoint(touch.clientX, touch.clientY);
+            if (element && element.classList.contains('cell')) {
+                handleMouseEnter({ target: element });
+            }
+        }
+
+        function handleTouchEnd(e) {
+            e.preventDefault();
+            handleMouseUp({ target: touchStartCell });
+            touchStartCell = null;
+        }
+
+        function getCellsBetween(start, end) {
+            const x1 = parseInt(start.dataset.x);
+            const y1 = parseInt(start.dataset.y);
+            const x2 = parseInt(end.dataset.x);
+            const y2 = parseInt(end.dataset.y);
+            const dx = Math.sign(x2 - x1);
+            const dy = Math.sign(y2 - y1);
+            const length = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1)) + 1;
+            const cells = [];
+            for (let i = 0; i < length; i++) {
+                const x = x1 + i * dx;
+                const y = y1 + i * dy;
+                const cell = document.querySelector(`[data-x="${x}"][data-y="${y}"]`);
+                if (cell) cells.push(cell);
+            }
+            return cells;
+        }
+
+        function checkWord(cells) {
+            // Se obtiene la palabra seleccionada (ya normalizada en la cuadrícula)
+            const wordSelected = cells.map(cell => cell.textContent).join('');
+            const wordReversed = wordSelected.split('').reverse().join('');
+            let foundNormalized = "";
+            if (wordsArrayNormalized.includes(wordSelected)) {
+                foundNormalized = wordSelected;
+            } else if (wordsArrayNormalized.includes(wordReversed)) {
+                foundNormalized = wordReversed;
+            }
+            if (foundNormalized) {
+                // Se obtiene la palabra original (con tildes) a partir del mapeo
+                const foundWordOriginal = wordsMapping[foundNormalized];
+                const color = markFound(foundWordOriginal);
+                cells.forEach(cell => {
+                    cell.style.backgroundColor = color;
+                    cell.style.color = "white";
+                    cell.classList.remove('selected');
+                });
+            }
+        }
+    </script>
+</body>
+
+</html>
